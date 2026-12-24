@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="CivicEye AI by Team UrbanVision — Smart Civic Issue Detection and Reporting System. See the Problem. Report the Problem. Improve the City."
+    />
+    <meta name="theme-color" content="#0B1F3A" />
+    <title>CivicEye AI — Smart Civic Issue Detection &amp; Reporting</title>
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Leaflet + OpenStreetMap CSS -->
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      crossorigin=""
+    />
+
+    <!-- CivicEye AI Stylesheet -->
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <!-- Navigation Bar -->
+      <header class="navbar">
+        <div class="container navbar-inner">
+          <a href="#/" class="brand" aria-label="CivicEye AI Home">
+            <span class="brand-icon" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            </span>
+            <span class="brand-text">CivicEye <span>AI</span></span>
+          </a>
+
+          <nav class="nav-links" aria-label="Primary navigation">
+            <a href="#/" data-route="/" class="nav-link">Home</a>
+            <a href="#/map" data-route="/map" class="nav-link">Live Map</a>
+            <a href="#/report" data-route="/report" class="nav-link">Report Issue</a>
+            <a href="#/dashboard" data-route="/dashboard" class="nav-link">Dashboard</a>
+            <a href="#/admin/login" data-route="/admin/login" class="nav-link">Admin</a>
+          </nav>
+
+          <div class="nav-actions">
+            <a href="#/login" class="btn btn-ghost-light btn-sm">Sign In</a>
+            <a href="#/register" class="btn btn-primary btn-sm">Register</a>
+          </div>
+
+          <button
+            type="button"
+            id="mobile-menu-btn"
+            class="nav-mobile-toggle"
+            aria-label="Toggle navigation menu"
+            aria-expanded="false"
+          >
+            <svg id="menu-icon-open" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+            <svg id="menu-icon-close" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="display:none">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+
+        <div id="mobile-drawer" class="mobile-drawer" aria-label="Mobile navigation">
+          <div class="mobile-drawer-links">
+            <a href="#/" data-route="/" class="nav-link">Home</a>
+            <a href="#/map" data-route="/map" class="nav-link">Live Map</a>
+            <a href="#/report" data-route="/report" class="nav-link">Report an Issue</a>
+            <a href="#/dashboard" data-route="/dashboard" class="nav-link">Citizen Dashboard</a>
+            <a href="#/admin/login" data-route="/admin/login" class="nav-link">Admin Portal</a>
+            <div class="mobile-drawer-divider"></div>
+            <div class="mobile-auth-grid">
+              <a href="#/login" class="btn btn-outline-light">Sign In</a>
+              <a href="#/register" class="btn btn-primary">Register</a>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Honest Backend Status Strip -->
+      <div class="config-strip" role="status">
+        <div class="container config-strip-inner">
+          <div class="config-strip-text">
+            <span>&#9888;&#65039;</span>
+            <span>
+              <strong>Backend Pending Configuration:</strong> Standalone HTML/CSS/JS frontend view.
+              Connect Firebase Auth, Firestore, Storage, and the server-side Gemini Cloud Function
+              to enable live login, storage, and AI analysis.
+            </span>
+          </div>
+          <span class="badge badge-warning">No Mock Data Active</span>
+        </div>
+      </div>
+
+      <!-- Dynamic Route Content -->
+      <main id="app-root" class="main-content" tabindex="-1"></main>
+
+      <!-- Footer -->
+      <footer class="footer">
+        <div class="container">
+          <div class="footer-grid">
+            <div>
+              <a href="#/" class="brand">
+                <span class="brand-icon" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                </span>
+                <span class="brand-text">CivicEye <span>AI</span></span>
+              </a>
+              <p class="footer-desc">
+                CivicEye AI is an AI-assisted civic issue reporting and municipal management
+                platform developed by Team <strong>UrbanVision</strong>.
+              </p>
+              <p class="footer-mission">
+                &ldquo;See the Problem. Report the Problem. Improve the City.&rdquo;
+              </p>
+            </div>
+
+            <div>
+              <h4>Platform</h4>
+              <ul class="footer-links">
+                <li><a href="#/">Home</a></li>
+                <li><a href="#/report">Report a Civic Issue</a></li>
+                <li><a href="#/map">Interactive Issue Map</a></li>
+                <li><a href="#/dashboard">Citizen Dashboard</a></li>
+              </ul>
+            </div>
+
+            <div>
+              <h4>Access &amp; Security</h4>
+              <ul class="footer-links">
+                <li><a href="#/login">Citizen Login</a></li>
+                <li><a href="#/register">Create Account</a></li>
+                <li><a href="#/reset-password">Reset Password</a></li>
+                <li><a href="#/admin/login">Administrator Portal</a></li>
+              </ul>
+            </div>
+
+            <div>
+              <h4>Contact Team UrbanVision</h4>
+              <p class="footer-contact">support@civiceye-ai.example</p>
+              <p class="footer-contact">Smart City Innovation Lab</p>
+              <p class="footer-contact">OpenStreetMap &middot; Leaflet &middot; Gemini AI</p>
+              <p class="footer-contact">Role-Based Access &amp; Privacy First</p>
+            </div>
+          </div>
+
+          <div class="footer-bottom">
+            <span>&copy; 2026 CivicEye AI &middot; Team UrbanVision. All rights reserved.</span>
+            <span>AI classifications are estimates, not official safety assessments.</span>
+          </div>
+        </div>
+      </footer>
+    </div>
+
+    <!-- Toast Notifications Container -->
+    <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+    <!-- Leaflet + OpenStreetMap JS -->
+    <script
+      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+      crossorigin=""
+    ></script>
+
+    <!-- CivicEye AI Application Script -->
+    <script src="./app.js"></script>
+  </body>
+</html>

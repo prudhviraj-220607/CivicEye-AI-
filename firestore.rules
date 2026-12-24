@@ -1,0 +1,177 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Administrator role is verified strictly via Firebase Auth custom claims
+    // set by the trusted Admin SDK (never via client-writable Firestore fields).
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.admin == true ||
+        request.auth.token.role == 'admin'
+      );
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidCategory(cat) {
+      return cat in ['potholes', 'garbage', 'streetlights', 'water_leakage', 'drainage', 'other'];
+    }
+
+    function isValidSeverity(sev) {
+      return sev in ['Low', 'Medium', 'High'];
+    }
+
+    function isValidStatus(st) {
+      return st in ['Submitted', 'Under Review', 'Assigned', 'In Progress', 'Resolved', 'Rejected'];
+    }
+
+    function isValidCoordPair(lat, lng) {
+      return (lat == null && lng == null) || (
+        lat is number && lng is number &&
+        lat >= -90 && lat <= 90 &&
+        lng >= -180 && lng <= 180
+      );
+    }
+
+    // ------------------------------------------------------------------
+    // Users: Minimal citizen profile records. No self-elevation to admin.
+    // ------------------------------------------------------------------
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+
+      allow create: if isOwner(uid)
+        && request.resource.data.uid == uid
+        && request.resource.data.role == 'citizen'
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 2
+        && request.resource.data.name.size() <= 80
+        && request.resource.data.email is string
+        && request.resource.data.createdAt is string;
+
+      allow update: if isOwner(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'notificationsEnabled'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 2
+        && request.resource.data.name.size() <= 80
+        && (!('notificationsEnabled' in request.resource.data) || request.resource.data.notificationsEnabled is bool);
+
+      allow delete: if false;
+
+      // Device push notification tokens (FCM) — owner only
+      match /pushTokens/{tokenId} {
+        allow read, create, update, delete: if isOwner(uid)
+          && tokenId.size() > 10
+          && (request.method == 'delete' || request.resource.data.token == tokenId);
+      }
+    }
+
+    // ------------------------------------------------------------------
+    // Complaints: Private citizen records. Only owner and admins can read.
+    // Only verified admins can change status or assignedDepartment.
+    // ------------------------------------------------------------------
+    match /complaints/{complaintId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+
+      allow create: if isSignedIn()
+        && request.resource.data.complaintId == complaintId
+        && request.resource.data.userId == request.auth.uid
+        && isValidCategory(request.resource.data.category)
+        && isValidSeverity(request.resource.data.severity)
+        && request.resource.data.status == 'Submitted'
+        && request.resource.data.assignedDepartment == 'Unassigned'
+        && request.resource.data.description is string
+        && request.resource.data.description.size() >= 15
+        && request.resource.data.description.size() <= 1000
+        && request.resource.data.address is string
+        && request.resource.data.address.size() >= 5
+        && request.resource.data.address.size() <= 240
+        && request.resource.data.imageUrl is string
+        && request.resource.data.imageUrl.matches('^https://.*')
+        && isValidCoordPair(request.resource.data.latitude, request.resource.data.longitude)
+        && request.resource.data.createdAt is string
+        && request.resource.data.updatedAt is string;
+
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'assignedDepartment', 'updatedAt'])
+        && isValidStatus(request.resource.data.status)
+        && request.resource.data.assignedDepartment is string
+        && request.resource.data.assignedDepartment.size() >= 2
+        && request.resource.data.assignedDepartment.size() <= 120
+        && request.resource.data.updatedAt is string;
+
+      allow delete: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Complaint Updates: Immutable audit history of status changes.
+    // ------------------------------------------------------------------
+    match /complaintUpdates/{updateId} {
+      allow read: if isAdmin()
+        || (isSignedIn() && resource.data.ownerUid == request.auth.uid)
+        || (isSignedIn() && resource.data.updatedBy == request.auth.uid);
+
+      allow create: if (
+        // Initial submission record created atomically with the complaint by its owner
+        isSignedIn()
+        && request.resource.data.updateId == updateId
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.updatedByRole == 'citizen'
+        && request.resource.data.status == 'Submitted'
+        && request.resource.data.remarks is string
+        && request.resource.data.remarks.size() <= 500
+        && getAfter(/databases/$(database)/documents/complaints/$(request.resource.data.complaintId)).data.userId == request.auth.uid
+      ) || (
+        // Official status transition logged by verified admin
+        isAdmin()
+        && request.resource.data.updateId == updateId
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.updatedByRole == 'admin'
+        && isValidStatus(request.resource.data.status)
+        && request.resource.data.remarks is string
+        && request.resource.data.remarks.size() <= 1000
+        && request.resource.data.ownerUid is string
+        && exists(/databases/$(database)/documents/complaints/$(request.resource.data.complaintId))
+      );
+
+      allow update, delete: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Public Issues: Anonymized map pins maintained strictly by Cloud Functions.
+    // Contains NO citizen names, emails, userIds, descriptions, or photo URLs.
+    // ------------------------------------------------------------------
+    match /publicIssues/{complaintId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Notifications: In-app alerts created by Cloud Functions.
+    // Citizens can only read and mark their own notifications as read.
+    // ------------------------------------------------------------------
+    match /notifications/{notificationId} {
+      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow update: if isSignedIn()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+        && request.resource.data.read is bool;
+
+      allow create, delete: if false;
+    }
+
+    // Deny everything else by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

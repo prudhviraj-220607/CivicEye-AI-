@@ -1,0 +1,46 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.admin == true ||
+        request.auth.token.role == 'admin'
+      );
+    }
+
+    function isAllowedImage() {
+      return request.resource != null
+        && request.resource.size > 0
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+    }
+
+    // Citizen issue evidence photographs:
+    // - Only authenticated owner may upload to their own complaint folder
+    // - Strictly JPEG, PNG, or WebP and <= 5 MB
+    // - Only owner or verified admin can read
+    // - Immutable once uploaded (prevents tampering with submitted evidence)
+    match /complaints/{userId}/{complaintId}/{fileName} {
+      allow read: if isAdmin() || (isSignedIn() && request.auth.uid == userId);
+
+      allow create: if isSignedIn()
+        && request.auth.uid == userId
+        && isAllowedImage()
+        && fileName.matches('^photo\\.(jpg|png|webp)$')
+        && complaintId.matches('^CEV-[0-9]{8}-[A-Z2-9]{6}$');
+
+      allow update, delete: if false;
+    }
+
+    // Deny all other storage paths
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
